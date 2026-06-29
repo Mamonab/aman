@@ -1,0 +1,81 @@
+# Android (Flutter) build — produces debug & release APK artifacts
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Build release APK (unsigned)
+        run: flutter build apk --release --no-shrink
+      - name: Upload release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-unsigned
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      # Optional: sign the release APK if keystore is provided as secret
+      # To enable automatic signing, add the secret KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+      - name: Decode keystore (optional)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/keystore.jks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+
+      - name: Sign release APK (optional)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        run: |
+          # paths
+          unsigned=build/app/outputs/flutter-apk/app-release.apk
+          signed=build/app/outputs/flutter-apk/app-release-signed.apk
+
+          # jarsigner (from JDK) to sign
+          jarsigner -verbose -sigalg SHA1withRSA -digestalg SHA1 -keystore android/keystore.jks -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" "$unsigned" "$KEY_ALIAS"
+
+          # move signed file (jarsigner signs in-place) — copy to a new file for clarity
+          cp "$unsigned" "$signed"
+
+          # zipalign (from Android SDK build-tools) — ensure available; path may vary by runner
+          # use zipalign from $ANDROID_SDK_ROOT/build-tools/*/zipalign
+          ZIPALIGN=$(find $ANDROID_SDK_ROOT -type f -name zipalign | head -n 1)
+          if [ -n "$ZIPALIGN" ]; then
+            "$ZIPALIGN" -v 4 "$signed" build/app/outputs/flutter-apk/app-release-aligned.apk
+            mv build/app/outputs/flutter-apk/app-release-aligned.apk "$signed"
+          fi
+
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+
+      - name: Upload signed release APK (optional)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-signed
+          path: build/app/outputs/flutter-apk/app-release-signed.apk
