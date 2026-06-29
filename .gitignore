@@ -1,0 +1,46 @@
+# Android / Java / Kotlin
+
+# Gradle
+.gradle/
+/build/
+
+# Local configuration
+/local.properties
+/.idea/
+
+# IntelliJ
+*.iml
+*.iws
+
+# Android Studio
+/.gradle/
+/captures/
+
+# Built application files
+*.apk
+*.ap_
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+gen/
+
+# Signing keys
+*.jks
+
+# Log files
+*.log
+
+# Android Studio Navigation Editor temp files
+.navigation/
+
+# Kotlin specific
+*.kotlin_module
+
+# Others
+.DS_Store
+
